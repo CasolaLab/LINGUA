@@ -52,14 +52,52 @@ def read_aln(p):
 
 
 def focal_frame_stops(ref, row):
-    """[(focal position of codon base 1, codon)] for the stop triplets of `row` on the focal codons of `ref`."""
+    """[(focal position of codon base 1, codon)] for the stop triplets of `row` on the focal codons of `ref`.
+    T2T 2026-11-29 (stage 3 REINSERT=1 puts the rows' insertions back as focal-gap columns): a focal codon that holds row bases in
+    focal-gap columns between its first and last focal column is not read on its three focal columns, because that triplet is not
+    a codon of the row. It is read as the ORF test (orf_length_node.frame_breaks) reads it: when every inserted run inside it
+    (the row bases of one block of focal-gap columns) is a multiple of 3 and the row has all three focal bases, the row's bases over
+    the codon's columns are read as codons and the first stop among them, if any, is the stop of that focal codon; otherwise
+    (a frameshifting insertion, an event of its own, or a row gap) the codon is not read. Without focal-gap columns this is
+    exactly the earlier rule."""
     hc = [i for i, c in enumerate(ref) if c != "-"]
     out = []
     for j in range(0, len(hc) - 2, 3):
-        tri = "".join(row[hc[j + x]] for x in range(3))
-        if tri in STOP:
-            out.append((j + 1, tri))
-    return out
+        c0, c2 = hc[j], hc[j + 2]
+        runs, k = [], 0
+        for c in range(c0, c2 + 1):
+            if ref[c] == "-":
+                k += row[c] != "-"
+            elif k:
+                runs.append(k)
+                k = 0
+        if not runs:
+            tri = "".join(row[hc[j + x]] for x in range(3))
+            if tri in STOP:
+                out.append((j + 1, tri))
+            continue
+        if any(r % 3 for r in runs) or any(row[hc[j + x]] == "-" for x in range(3)):
+            continue
+        seq = "".join(row[c] for c in range(c0, c2 + 1) if row[c] != "-")
+        stop = next((seq[x:x + 3] for x in range(0, len(seq) - 2, 3) if seq[x:x + 3] in STOP), None)
+        if stop:
+            out.append((j + 1, stop))
+    # Review 2026-11-30: a stop codon inside an in-frame insertion BETWEEN two focal codons was read by the ORF test
+    # (orf_length_node.frame_breaks cuts the frame at the next focal codon) but never became a stop event. It is reported here at
+    # the next focal codon, where frame_breaks cuts, when every inserted run of the block is a multiple of 3 (a frameshifting
+    # insertion is an indel event of its own). Insertions after the focal stop codon (outside the CDS) are not read.
+    seen = {p for p, _ in out}
+    for j in range(0, len(hc) - 3, 3):
+        g0, g1 = hc[j + 2] + 1, hc[j + 3]           # all focal-gap columns: one inserted run (row gaps inside do not split it)
+        n_ins = sum(1 for c in range(g0, g1) if row[c] != "-")
+        if not n_ins or n_ins % 3 or j + 4 in seen:
+            continue
+        seq = "".join(row[c] for c in range(g0, g1) if row[c] != "-")
+        stop = next((seq[x:x + 3] for x in range(0, len(seq) - 2, 3) if seq[x:x + 3] in STOP), None)
+        if stop:
+            out.append((j + 4, stop))
+            seen.add(j + 4)
+    return sorted(out)
 
 
 def main():

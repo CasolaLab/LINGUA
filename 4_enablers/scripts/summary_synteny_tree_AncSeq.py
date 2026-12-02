@@ -48,6 +48,11 @@ Notes
     * returns "<focal>-specific" if only focal is positive
     * returns "NA" if focal is not positive
 
+
+--aligned-root DIR (T2T 2026-11-30, method option synteny_focal_columns): other_CDS_L counts only the row's bases in columns where the
+focal row has a base, read from the gapped alignment DIR/**/<name>.aln of each <name>_nogaps.fna. Stage 3 REINSERT=1 puts each row's
+hidden insertions back as focal-gap columns; those bases are not aligned to the focal CDS and must not count as synteny coverage.
+Without the option (or without focal-gap columns) this equals the ungapped row length.
 """
 
 from __future__ import annotations
@@ -158,6 +163,11 @@ def parse_geneid_from_filename(fname: str) -> str:
     # Case 2: geneIDs like Aa_G1910.h1.t1, and the T2T mouse IDs mhaESC_G10Chr01g00007.t1 and mouse_G50ChrYg00041.t1
     # (a 1-4 letter prefix only collapsed every mouse ID to "mhaESC" or "mouse", 2026-11-12)
     if len(parts) >= 2 and re.fullmatch(r"[A-Za-z]+", parts[0]) and re.match(r"^G", parts[1]):
+        return parts[0] + "_" + parts[1]
+
+    # Case 3: IDs with one underscore before a numbered, versioned suffix, e.g. S. parvula unplaced-scaffold genes SpUn0001_0080.1
+    # (2026-12-01: cut at the underscore, 278 S. parvula genes shared one synteny row per scaffold, in production too)
+    if len(parts) >= 2 and re.fullmatch(r"\d+\.\d+", parts[1]):
         return parts[0] + "_" + parts[1]
 
     # Default case: geneID is the first token after species name
@@ -401,6 +411,7 @@ def main() -> int:
     ap.add_argument("--batch", help="Parent folder containing subfolders named <species>_stitched_nogaps.")
     ap.add_argument("--batch-outdir", help="Output directory for batch mode.")
 
+    ap.add_argument("--aligned-root", default=None, help="gapped alignments (*.aln, searched recursively): count only bases at focal columns")
     ap.add_argument("--synteny", type=float, default=40.0, help="Threshold for calling 'synteny conserved' (default: 40)")
     ap.add_argument("--tree", required=True, help="Newick file with internal node labels (e.g., N0, N1, ...).")
     ap.add_argument("--focal-species", help="Focal species for single-folder mode (canonical or alias). Not needed in batch mode.")
@@ -424,6 +435,13 @@ def main() -> int:
     node_synteny_col = f"Node_Synteny-{thr_label}"
     node_synteny_ancseq_col = f"Node_Synteny_AncSeq-{thr_label}"
     all_anc_nodes = sorted(node_to_tips.keys(), key=lambda x: int(x[1:]), reverse=True)
+
+    aligned_index = None
+    if args.aligned_root:
+        aligned_index = {p.name: p for p in Path(args.aligned_root).rglob("*.aln")}
+        if not aligned_index:
+            print(f"ERROR: no *.aln under {args.aligned_root}", file=sys.stderr)
+            return 2
 
     def run_one(input_folder: Path, out_per_seq_tsv: Path, out_by_gene_tsv: Path, out_by_ancseq_tsv: Path, focal_species: str) -> int:
         in_dir = Path(input_folder)
@@ -486,6 +504,19 @@ def main() -> int:
                     continue
 
                 geneID = parse_geneid_from_filename(fp.name)
+                focal_cov = None
+                if aligned_index is not None:
+                    stem = fp.name[:-len("_nogaps.fna")] if fp.name.endswith("_nogaps.fna") else fp.stem
+                    ap_ = aligned_index.get(stem + ".aln")
+                    if ap_ is None:
+                        print(f"ERROR: no gapped alignment {stem}.aln under --aligned-root for {fp}", file=sys.stderr)
+                        return 2
+                    arecs = [(h, clean_dna(x)) for h, x in iter_fasta(ap_)]
+                    if [h for h, _ in arecs] != [h for h, _ in records]:
+                        print(f"ERROR: headers of {ap_} differ from {fp}", file=sys.stderr)
+                        return 2
+                    fref = arecs[0][1]
+                    focal_cov = {h: sum(1 for x, y in zip(fref, q) if x != "-" and y != "-") for h, q in arecs}
 
                 top_seq = clean_dna(records[0][1])
                 top_len = ungapped_length(top_seq)
@@ -500,7 +531,7 @@ def main() -> int:
                     sp = canonicalize_species(sp_raw)
                     anc = 1 if NODE_RE.match(sp_raw or "") else 0
 
-                    other_len = ungapped_length(seq)
+                    other_len = ungapped_length(seq) if focal_cov is None else focal_cov[h]
                     pct = (other_len / top_len * 100.0) if top_len > 0 else 0.0
                     start_flag = starts_with_atg(seq)
 

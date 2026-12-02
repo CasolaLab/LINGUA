@@ -21,6 +21,12 @@ evidence:
   possible smaller frameshift    sides do not touch, in_place_difference_bp is not a multiple of 3
   probably not a frameshift      sides do not touch, in_place_difference_bp is 0 or a multiple of 3
   can't tell                     the in-place check could not run (cant_tell_reason says why)
+  realigned by step 8d           step8d_realigned (below)
+
+With --step8d-log (T2T stage 3 with step 8d): step 8d realigns short windows of a row against the species' own genome,
+so a gap can move to a reference position where the step 3 block had a species base. Such a deletion gets
+gap_source step8d_realigned, but only in a row step 8d changed (fix1 or fix2s in its log); in any other row a base in
+a kept block still stops the run, as before.
 
 Usage:
   python3 step14b_deletion_evidence.py <step14_master_indels.tsv> <step1_dir> <step3_dir> <step9_dir> <bed_file>
@@ -112,6 +118,7 @@ def main():
     for name in ("master_indels", "step1_dir", "step3_dir", "step9_dir", "bed_file", "reference_species", "out_tsv"):
         ap.add_argument(name)
     ap.add_argument("--tree", default=os.environ.get("TREE_FILE") or None)
+    ap.add_argument("--step8d-log", default=None)
     a = ap.parse_args()
     for p in (a.master_indels, a.bed_file):
         if not os.path.isfile(p):
@@ -123,6 +130,12 @@ def main():
     if os.path.basename(out_dir) == "step14":
         die("write the output outside step14/ (stage 4 reads every .tsv there as indel calls)")
     ref = a.reference_species
+    realigned = set()
+    if a.step8d_log:
+        for r8 in csv.DictReader(open(a.step8d_log), delimiter="\t"):
+            if r8["fix"] in ("fix1", "fix2s"):
+                f8 = r8["file"][:-4] if r8["file"].endswith(".aln") else r8["file"]
+                realigned.add((f8, r8["row"].split(".")[0]))
     types, parent, children = tree_relations(a.tree)
 
     exons, chrom_of, strand_of = collections.defaultdict(list), {}, {}
@@ -156,6 +169,11 @@ def main():
         return cache[k]
 
     dels = list(csv.DictReader(open(a.master_indels), delimiter="\t"))
+    # insertion events (negative positions, step 14 INSERTION_EVENTS=1) are not deletions: not assessed here
+    n_ins = sum(int(d["IndelStart_RefPos"]) < 0 for d in dels)
+    dels = [d for d in dels if int(d["IndelStart_RefPos"]) > 0]
+    if n_ins:
+        print(f"{n_ins} insertion rows (negative positions) skipped", file=sys.stderr)
     by_aln_sp = collections.defaultdict(list)
     for d in dels:
         by_aln_sp[(d["file_name"], d["Species"])].append((int(d["IndelStart_RefPos"]), int(d["IndelEnd_RefPos"])))
@@ -182,9 +200,11 @@ def main():
             by_exon[ex].append(g)
             s = exon_data(tid, ex).status[sp].get(g, "absent")
             st[s] += 1
-        if st["base"]:
+        a_key = aln[:-4] if aln.endswith(".aln") else aln
+        if st["base"] and (a_key, sp) not in realigned:
             die(f"{aln} {sp} {a0}-{b0}: {st['base']} deletion positions have a base in a kept block")
-        src = "dropped_piece" if st["dropped"] else "no_alignment" if st["absent"] else "cactus_gap"
+        src = ("step8d_realigned" if st["base"] else "dropped_piece" if st["dropped"] else
+               "no_alignment" if st["absent"] else "cactus_gap")
         r = dict.fromkeys(cols, "")
         r.update({"file_name": aln, "gff_transcriptID": tid, "Species": sp,
                   "species_type": "NA" if types is None else types.get(sp, "not_in_tree"),
@@ -202,7 +222,9 @@ def main():
             r["exon_edge"] = ("both" if hit_first and hit_last else "start" if hit_first else
                               "end" if hit_last else "none")
 
-        if src != "cactus_gap":
+        if src == "step8d_realigned":
+            r["evidence"] = "realigned by step 8d"
+        elif src != "cactus_gap":
             if len(by_exon) == 1:
                 ex, gs = next(iter(by_exon.items()))
                 ed = exon_data(tid, ex)

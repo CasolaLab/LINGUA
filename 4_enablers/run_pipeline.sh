@@ -139,8 +139,11 @@ fi
 if run 5; then
     step 5 "synteny conservation per species and the oldest syntenic node"
     need "$NOGAPS"
+    synargs=()
+    # with stage 3 REINSERT=1 alignments, synteny counts only bases aligned to focal columns (T2T 2026-11-30)
+    [ "$(opt synteny_focal_columns)" = 1 ] && synargs=(--aligned-root "$RESULTS")
     "$PY" "$SCRIPTS/summary_synteny_tree_AncSeq.py" \
-        --batch "$NOGAPS" --batch-outdir "$SYNTENY_OUT" --tree "$TREE" --synteny "$SYNTENY"
+        --batch "$NOGAPS" --batch-outdir "$SYNTENY_OUT" --tree "$TREE" --synteny "$SYNTENY" ${synargs[@]+"${synargs[@]}"}
 fi
 
 if run 6; then
@@ -185,8 +188,11 @@ if run 6; then
     "$PY" "$SCRIPTS/stops_oldest_shared_node_AncSeq_v2.py" "$WORK/stops_dir"
     # step 6 just rewrote the event lists; a step 6b backup of an earlier run would otherwise be read instead of them
     rm -f "$WORK"/indels_dir/all_indels_nodes_*.unfiltered.tsv "$WORK"/stops_dir/all_stops_nodes_*.unfiltered.tsv
-    if [ "$(opt drop_terminal_indels)" = 1 ] || [ "$(opt homopolymer_needs_extant)" = 1 ]; then
-        step 6b "remove indel events that are not evidence (terminal gaps; homopolymers without extant support)"
+    if [ "$(opt drop_terminal_indels)" = 1 ] || [ "$(opt homopolymer_needs_extant)" = 1 ] \
+       || [ "$(opt compensated_indel_window)" = 1 ] || [ "$(opt indel_end_margin)" = 1 ] \
+       || [ "$(opt indel_end_margin_pct)" = 1 ]; then
+        # compensated_indel_window and indel_end_margin live in the same script (T2T review 2026-11-30)
+        step 6b "remove indel events that are not evidence (terminal gaps; homopolymers without extant support; compensated; end margin)"
         while IFS=$'\t' read -r focal qpref opref npref alnd indt stpt anc; do
             [ "$anc" != NA ] || continue
             ok "$alnd" "step 6b: no alignment folder for $focal"; ok "$indt" "step 6b: no indel table for $focal"
@@ -252,6 +258,16 @@ for f in sorted(d.glob("*_nodes_summary.tsv")):
         "$PY" "$SCRIPTS/filter_nodes_summary_by_geneids.py" /dev/null "$NODES"
     fi
     inputs
+    # option focal_cds_orf_required (T2T 2026-11-30): the focal genome CDS (micro-introns merged by stage 3) must be an ORF
+    if [ "$(opt focal_cds_orf_required)" = 1 ]; then
+        step 7b2 "remove candidates whose focal genome CDS is not an ORF (length not a multiple of 3, or an in-frame stop)"
+        while IFS=$'\t' read -r focal qpref opref npref alnd indt stpt anc; do
+            only "$qpref" || continue
+            [ -s "$NODES/${npref}_nodes_summary_filtered.tsv" ] || continue
+            ok "$alnd" "step 7b2: no alignment folder for $focal"
+            "$PY" "$SCRIPTS/remove_non_orf_focal.py" "$NODES" "$alnd" "$focal" "$npref"
+        done < "$INPUTS"
+    fi
     if [ "$(optval conserved_orf_filter True)" != False ]; then
         CONSERVED_NODES="${CONSERVED_NODES:-$( cd "$SCRIPTS" && "$PY" -c 'import lingua_config as c; print(" ".join(sorted(c.EXCLUDED_ORF_NODES, key=lambda n: c.NODE_ORDER_YOUNG_TO_OLD.index(n))))' )}"
         step 7c "remove candidates with an ORF in an ancestor outside the ingroup ($CONSERVED_NODES)"

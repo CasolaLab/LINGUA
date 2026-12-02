@@ -15,6 +15,12 @@ least this % of the focal CDS in the focal frame. In such a row the start-codon 
 frame at its 5' end (Brassicaceae locus KAF8101894.1: every ancestor N1-N19 open in frame from a downstream ATG over
 73.7% of the CDS). Rows skipped this way are listed in start_codon_extension_rows_<F>.tsv in STOPS_DIR.
 
+Split start codons (T2T 2026-11-30, as step 5a for stops): when a row has bases in focal-gap columns between the first and the
+third focal column of the start codon (stage 3 REINSERT=1 insertions), its start codon is not the triplet on the three focal
+columns. It is read over all the codon's columns when every inserted run there is a multiple of 3 and the three focal bases are
+present: the row's first three bases there are its start codon. Otherwise (a frameshifting insertion, an indel event of its own,
+or a gap) the row's start codon is not read and the row is not a carrier. Without focal-gap columns this is the earlier rule.
+
 The original table is kept once as <table>.pre_start (no .tsv suffix, so step 6 does not read it) and is the input of
 every later run, which makes the step idempotent.
 
@@ -29,7 +35,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lingua_config as cfg  # noqa: E402
-from orf_length_node import all_orfs, focal_frame_orf  # noqa: E402
+from orf_length_node import all_orfs, focal_frame_orf, start_read  # noqa: E402
 
 csv.field_size_limit(10 ** 9)
 
@@ -44,6 +50,14 @@ def read_aln(path):
         elif k:
             rows[k].append(line.upper())
     return {a: "".join(b) for a, b in rows.items()}
+
+
+def start_codon(ref, row, cols):
+    """The row's codon at the focal start codon (cols = focal columns): the triplet on cols[0..2], or, when the row has bases in
+    focal-gap columns inside the codon, its first three bases over cols[0]..cols[2] if every inserted run is a multiple of 3 and the
+    three focal bases are present; None when it cannot be read. 2026-12-01: ATG when bases inserted inside the codon can slide to
+    before it and leave an intact ATG (orf_length_node.start_read, the same reader as the ORF test)."""
+    return start_read(ref, row, cols, 0, {"ATG"})[0]
 
 
 def main():
@@ -92,8 +106,8 @@ def main():
         for taxon, row in aln.items():
             if taxon == F:
                 continue
-            cod = "".join(row[c] for c in cols[:3])
-            if cod == "ATG" or set(cod) & set("-N") or len(cod) < 3:
+            cod = start_codon(ref, row, cols)
+            if cod is None or cod == "ATG" or set(cod) & set("-N") or len(cod) < 3:
                 continue
             if (g, taxon, "1") in have:
                 continue

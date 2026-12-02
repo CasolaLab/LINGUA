@@ -1412,7 +1412,7 @@ def _nee_side_contradicted(gid, focal, pos, side, carriers, lengths) -> bool:
     aln = _nee_read_aln(gid, focal)
     ref = aln[focal]
     cols = [i for i, c in enumerate(ref) if c != "-"]
-    c0 = cols[min(int(pos) - 1, len(cols) - 1)]
+    c0 = cols[min(abs(int(pos)) - 1, len(cols) - 1)]   # insertion events carry -p
     lo, hi = max(0, c0 - 10), c0 + 11
     for sp in side & set(_cfg.SPECIES):
         if sp in aln and any(ch not in "-N" for ch in aln[sp][lo:hi]) and not (carriers.get(sp, set()) & lengths):

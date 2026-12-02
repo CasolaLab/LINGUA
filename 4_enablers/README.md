@@ -196,6 +196,31 @@ step 7c and 2 drop out at step 7; 419 published PDNGs become DNGs. With `inferre
 whose ORF node was moved by `orf_clade_consistency` can be a DNG, because the ancestors between the old and the new
 ORF node have the ORF.
 
+### Options for stage 3 insertion columns and compensated frameshifts (from LINGUA_t2t 7f2d851, 2026-12-01)
+These options were added with stage 3 step 8d and `REINSERT=1`, which put back each row's own bases that projection onto
+the focal CDS had dropped, as alignment columns where the focal row has a gap. The defaults before this change are kept
+in `presets/method_options_default_pre_t2t_port_20261201.json`.
+- `orf_ignore_compensated_indels` (on), `compensated_indel_window` (10), `compensated_indel_scope` (`all`). A frameshift
+  that the row's next indels bring back to its frame within 10 focal positions, with no stop codon in the row's own codons
+  over that stretch, does not break the ancestral ORF, and step 6b drops it as enabler evidence. Codons wholly before the
+  first indel are not read as part of the stretch, so a substitution stop there stays its own break.
+- `indel_end_margin` (30), `indel_end_margin_pct` (80), `indel_end_margin_combine` (`all`). Step 6b drops an indel event
+  near the end of the focal CDS, where a frameshift only changes the last codons. With `all` the event must lie within both
+  windows, so the window is in effect the smaller of 30 nt and the last 20% of the CDS (the 80% test counts the bases
+  upstream of the event, p - 1 for a deletion at p and p for an insertion after p, so for deletions it is 1 nt narrower): short LSGs (under 150 nt, where 30 nt was
+  11-32% of the CDS in a hand-checked sample) get the 20% window, longer genes keep the 30-nt rule of the T2T mammals.
+  With `any` each set margin drops events on its own; the 80% rule alone dropped 1,974 more events than 30 nt, in genes
+  of median 354 nt.
+- `synteny_focal_columns` (on). The 40% synteny test counts only a row's bases in columns where the focal row has a base.
+- `focal_cds_orf_required` (on). Step 7b2 (`scripts/remove_non_orf_focal.py`) removes candidates whose focal genome CDS is
+  not an ORF. This targets gene models that skip genome bases with very short "introns" to read through a frameshift;
+  stage 3 `merge_micro_introns.py` puts those bases back (with `--noncanonical-only`, only introns without GT-AG, GC-AG or
+  AT-AC splice sites).
+- Without an option: the ORF test, step 5a and step 5b read stop and start codons split by insertion columns over all
+  their columns, and a start codon whose inserted bases can slide upstream counts as intact. Alignments without
+  insertion columns give the same results as before (the tutorial example reproduces `example_data/expected/` with both
+  the new default and the preset).
+
 ## Parameters and classification rules
 
 | Setting | Value |

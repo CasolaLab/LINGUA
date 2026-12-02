@@ -29,6 +29,10 @@ STOPS_FOCAL_FRAME_ONLY = bool(CFG.get("stops_focal_frame_only", False))
 _opt_default = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                             "data", "method_options.json")
 _opt_path = os.environ.get("LINGUA_OPTIONS", _opt_default)
+if os.environ.get("LINGUA_OPTIONS") and not os.path.isfile(_opt_path):
+    # 2026-11-30: a LINGUA_OPTIONS path that does not exist used to mean "no options" (the 2026-10-09 baseline) without a word;
+    # a T2T rerun ran on the baseline that way. A named options file must exist.
+    sys.exit(f"ERROR: LINGUA_OPTIONS={_opt_path} does not exist")
 OPTIONS = json.load(open(_opt_path)) if os.path.isfile(_opt_path) else {}
 
 

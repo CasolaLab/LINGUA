@@ -12,7 +12,12 @@
 #            of exons (one contig and strand, collinear with the reference exon order, within MAXSPAN bp); every
 #            other exon becomes gaps, and every reference range a species has no sequence in (exons it is absent
 #            from, exons gapped here) goes to the missing-data mask step8c/step8c_missing_data.tsv
-#   step 9   per-exon padding removal, which fixes the exon-junction errors; reads step8c/
+#   step 8d  step8d_restore_projection_gaps.py (T2T, 2026-11-28): repairs false gaps in non-reference rows, namely
+#            paired indels dropped by focal projection (fix 1, the skipped species bases read from the HAL, accepted
+#            only if contiguous in the genome and adding no frameshifting gap run) and the base lost at split RefSeq
+#            models (fix 2, local realignment at the padding column); needs HAL=<alignment.hal>; SKIP_8D=1 REINSERT=0
+#            runs step 9 on step8c/ as before (REINSERT defaults to 1, which needs step 8d)
+#   step 9   per-exon padding removal, which fixes the exon-junction errors; reads step8d/ (step8c/ with SKIP_8D=1)
 #   step 13  stop codons of every row in the reference reading frame (since 2026-11-15)
 #   step 14  masked version: a deletion run that overlaps the step 8c mask (missing data) or reaches the first or
 #            last reference CDS base (an unaligned end) is not reported (since 2026-11-15; before, runs overlapping
@@ -34,13 +39,19 @@
 #   MAFEXTRACTOR_BIN  folder holding mafExtractor (default /opt/cactus/cactus/bin)
 #   THREADS (8), JOBS (parallel step 1 chunks, default THREADS), STEP3 (dominant|strict), JUMP (50000),
 #   MAXSPAN (50000, step 8c chain span), FLOOR_GB (50, refuse to start below this free space)
+#   HAL          the Cactus HAL the MAF came from (step 8d reads species and ancestor bases from it); SKIP_8D=1 skips 8d
+#   REINSERT=1   (T2T 2026-11-29) step 8d version 5 also puts back each row's hidden insertions (bases focal projection dropped,
+#                1-50 bp, read from the HAL) as new columns; step 9 keeps those columns (KEEP_REF_GAP_COLUMNS=1); step 14 writes
+#                insertion runs to step14_insertions.tsv (outside step14/); frameshifting insertions also go into the step 14 tables
+#                as indel events with position -p (INSERTION_EVENTS=1, the default with REINSERT=1; INSERTION_EVENTS=0 keeps them
+#                out). Needs step 8d.
 #   STEP1_SRC    folder of existing step 1 files to copy instead of running mafExtractor
 #   ALLOW_MISSING=1  continue when some exons have no step 1 file (default: stop); they are listed in
 #                step1_missing.txt and their transcripts will not pass step 9
 #   START_STEP   1-17 (default 1): resume in an existing workdir. Input preparation always reruns (it is cheap and
 #                deterministic); steps before START_STEP are skipped and their outputs must exist; outputs of
 #                START_STEP and later must NOT exist (move them away first; nothing is deleted by this script).
-#                Step 8c belongs to step 8: START_STEP=8 reruns both, START_STEP=9 needs step8c/.
+#                Steps 8c and 8d belong to step 8: START_STEP=8 reruns them, START_STEP=9 needs step8c/ and step8d/.
 # Status: <workdir>/STATUS says RUNNING, then "SUCCEEDED <date>" or "FAILED at <step> (exit N) <date>"
 #   (tools/run_monitor.py reads it).
 # Run detached and low-priority, e.g.
@@ -80,7 +91,15 @@ else
 fi
 case $STEP3 in dominant|strict) ;; *) die "STEP3 must be dominant or strict";; esac
 [ -z "${ONE_ROW:-}" ] || die "ONE_ROW is no longer used: step 8c always keeps one collinear row per species (unset it)"
+if [ "${SKIP_8D:-0}" = 1 ]; then A8=step8c; else
+    [ -n "${HAL:-}" ] || die "step 8d needs HAL=<alignment.hal> (or SKIP_8D=1 to run step 9 on step8c/)"
+    HAL=$(readlink -m "$HAL"); [ -e "$HAL" ] || die "missing HAL $HAL"; A8=step8d
+fi
 [[ "$MAXSPAN" =~ ^[0-9]+$ ]] || die "MAXSPAN must be a whole number of bp"
+REINSERT=${REINSERT:-1}   # T2T default since 2026-11-30 (v5); REINSERT=0 = the pre-2026-11-29 path
+case $REINSERT in 0) ;; 1) [ "$A8" = step8d ] || die "REINSERT=1 (the default) needs step 8d: unset SKIP_8D, or set REINSERT=0 with SKIP_8D=1";; *) die "REINSERT must be 0 or 1";; esac
+export REINSERT
+[ "$REINSERT" = 1 ] && export KEEP_REF_GAP_COLUMNS=1 INSERTIONS_TSV=step14_insertions.tsv INSERTION_EVENTS=${INSERTION_EVENTS:-1}
 [[ "$START_STEP" =~ ^([1-9]|1[0-7])$ ]] || die "START_STEP must be 1-17"
 if [ "$START_STEP" -eq 1 ] && [ -z "${STEP1_SRC:-}" ]; then
     command -v mafExtractor >/dev/null || die "mafExtractor not on PATH (set MAFEXTRACTOR_BIN), needed for step 1"
@@ -104,11 +123,12 @@ free=$(df -BG --output=avail . | tail -1 | tr -dc 0-9)
 others=$(find . -maxdepth 1 -name '*.bed' ! -name "$B" | head -3)
 [ -z "$others" ] || die "step 8c needs $B to be the only .bed in $WD; move these away: $(echo $others)"
 
-# outputs of each step (used to refuse overwriting and to check what a resumed run needs); step 8 includes step 8c
+# outputs of each step (used to refuse overwriting and to check what a resumed run needs); step 8 includes step 8c; step 14 writes
+# step14_insertions.tsv only with REINSERT=1 (2026-12-01: a late resume with REINSERT=0 asked for it)
 declare -A OUT=(
   [1]="step1" [2]="step2" [3]="step3 step3_summary.csv" [4]="step4" [5]="" [6]="step4/extraction_summary_fixed.tsv"
-  [7]="" [8]="step8 step8c step8c_log.tsv" [9]="step9" [10]="" [11]="step8c/master_summary_final_validation.tsv"
-  [12]="step12" [13]="step13" [14]="step14 step14_masked_deletions.tsv step14_deletion_evidence.tsv" [15]="step15"
+  [7]="" [8]="step8 step8c step8c_log.tsv $A8" [9]="step9" [10]="" [11]="step8c/master_summary_final_validation.tsv"
+  [12]="step12" [13]="step13" [14]="step14 step14_masked_deletions.tsv step14_deletion_evidence.tsv${INSERTIONS_TSV:+ $INSERTIONS_TSV}" [15]="step15"
   [16]="step16_starts_stops.tsv" [17]="step17_all_species.tsv")
 for k in $(seq "$START_STEP" 17); do
     for p in ${OUT[$k]}; do
@@ -151,6 +171,8 @@ run() {   # run <step number> <name> <command...>: skipped when <step number> < 
         echo "input: $MAF ($(stat -c %s "$MAF") bytes, $(stat -c %y "$MAF"))"
     fi
     [ -n "${STEP1_SRC:-}" ] && echo "step 1 copied from: $STEP1_SRC"
+    if [ "$A8" = step8d ]; then echo "step 8d: HAL $HAL ($(stat -c %s "$HAL") bytes, $(stat -c %y "$HAL")); step8d md5 $(md5sum < "$S/step8d_restore_projection_gaps.py" | cut -c1-32); REINSERT=$REINSERT"
+    else echo "step 8d: skipped (SKIP_8D=1)"; fi
     echo "mafExtractor: $(command -v mafExtractor || echo 'not found'); parallel: $(command -v parallel || echo 'not found'); python3: $(command -v python3)"
 } >> PROVENANCE.txt
 
@@ -224,7 +246,10 @@ run 6 step6 python3 "$S/step6_update_summary_files.py" step4/extraction_summary.
 run 7 step7 python3 "$S/step7_first_stage_validation.py" step1 step3 step4 "$SP"
 run 8 step8 python3 "$S/step8_stitching_exons.py" step4 "$B" step8 "$SP"
 run 8 step8c python3 "$S/step8c_one_collinear_row.py" . step8c step8c_log.tsv --maxspan "$MAXSPAN" --tree "$TREE_FILE"
-run 9 step9 python3 "$S/step9_trimming_duplicate_bases.py" step8c step9 ref.fna "$B" "$T"
+if [ "$A8" = step8d ]; then
+    run 8 step8d python3 "$S/step8d_restore_projection_gaps.py" step8c step1 "$B" "$SP" "$HAL" step8d
+fi
+run 9 step9 python3 "$S/step9_trimming_duplicate_bases.py" "$A8" step9 ref.fna "$B" "$T"
 run 10 step10 python3 "$S/step10_second_stage_validation.py" step9 ref.fna "$SP"
 run 11 step11 python3 "$S/step11_update_stitched_exons_summary.py" step8c/master_summary.tsv step9 "$B" ref.fna "$SP"
 V=step8c/master_summary_final_validation.tsv
@@ -237,7 +262,8 @@ check_bed_convention() {   # the step 8c mask holds 0-based half-open BED coordi
 }
 run 14 step14_bed_check check_bed_convention
 run 14 step14 bash "$S/step14_identify_indels.sh" step9 step14 "$B" "$SP" "$V" step8c/step8c_missing_data.tsv step14_masked_deletions.tsv
-run 14 step14b python3 "$S/step14b_deletion_evidence.py" step14/master_indels.tsv step1 step3 step9 "$B" "$SP" step14_deletion_evidence.tsv --tree "$TREE_FILE"
+run 14 step14b python3 "$S/step14b_deletion_evidence.py" step14/master_indels.tsv step1 step3 step9 "$B" "$SP" step14_deletion_evidence.tsv --tree "$TREE_FILE" \
+    $([ "$A8" = step8d ] && echo --step8d-log step8d/step8d_log.tsv)
 run 15 step15 bash "$S/step15_identify_first_and_last_three_bases.sh" step9 step15 "$SP" "$V"
 run 16 step16 python3 "$S/step16_extract_start_and_stops.py" step9 step16_starts_stops.tsv
 run 17 step17 python3 "$S/step17_combine_all_species_info.py" step9 step3 "$B" "$SP" step17_all_species.tsv --mask step8c/step8c_missing_data.tsv --tree "$TREE_FILE"

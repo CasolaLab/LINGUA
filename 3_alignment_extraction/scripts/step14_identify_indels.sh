@@ -21,6 +21,15 @@
 # Insertions: step 9 output has no column where the reference has a gap (in the Capra hircus test, 2026-11-10, the
 # reference rows had no gaps already in the step 1 MAFs, and step 9 removes any such column), so the insertion
 # branch below (frameshift insertions, 3-bp stop insertions) never fires on step 9 alignments.
+# T2T 2026-11-29: step 8d version 5 (REINSERT=1) with step 9 KEEP_REF_GAP_COLUMNS=1 puts the hidden insertions back, so
+# reference-gap columns exist. Set INSERTIONS_TSV=<file outside output_dir> to write EVERY insertion run there (one row per run:
+# IndelStart_RefPos = IndelEnd_RefPos = the reference CDS position before the insertion, 0 if before the first base, plus the
+# inserted bases) and keep insertions out of the step 14 tables, which stage 4 reads as deletions. Without INSERTIONS_TSV the
+# old branch below writes frameshifting insertions into the step 14 tables.
+# INSERTION_EVENTS=1 (T2T 2026-11-29, his decision: frameshifting insertions are disablers like deletions): every insertion run whose
+# length is not a multiple of 3 is ALSO written to the step 14 tables, as IndelStart_RefPos = IndelEnd_RefPos = -p (minus the reference
+# CDS position after which it is inserted) and IndelLength = its length. The negative position marks it as an insertion and keeps it
+# a separate event from any deletion at p; stage 4 reads it as an indel event (see stage4 README, "Insertion events").
 # ==============================================================================
 
 set -euo pipefail
@@ -44,6 +53,13 @@ os.makedirs(output_dir, exist_ok=True)
 out_master = os.path.join(output_dir, "master_indels.tsv")
 
 STOP_CODONS = {"TAG", "TGA", "TAA"}
+ins_file = os.environ.get("INSERTIONS_TSV", "")
+if ins_file and os.path.abspath(os.path.dirname(ins_file) or ".") == os.path.abspath(output_dir):
+    sys.exit("Error: write INSERTIONS_TSV outside the step 14 output folder (stage 4 reads every .tsv there)")
+ins_rows = []
+ins_events = os.environ.get("INSERTION_EVENTS", "0") == "1"
+if ins_events and not ins_file:
+    sys.exit("Error: INSERTION_EVENTS=1 needs INSERTIONS_TSV")
 
 # We keep bed_map for legacy compatibility but prioritize summary_file data
 bed_map = {}
@@ -193,6 +209,13 @@ for aln_file in sorted(glob.glob(os.path.join(input_dir, "*.aln"))):
         global n_masked_out, n_terminal
         def row(x, y, L):
             return [file_name, tid, chrom, start_coord, end_coord, sp, str(x), str(y), str(L), strand, cds_len, str(ref_length_val)]
+        if is_insertion and ins_file:
+            ins_rows.append(row(a, b, length) + [indel_seq])
+            if ins_events and length % 3 != 0:
+                if a != b:
+                    sys.exit(f"Error: insertion run in {file_name} {sp} spans reference positions {a}-{b}")
+                return [row(-a, -b, length)]
+            return []
         if is_insertion:
             if length % 3 != 0 or (length == 3 and indel_seq in STOP_CODONS):
                 return [row(a, b, length)]
@@ -234,15 +257,20 @@ for aln_file in sorted(glob.glob(os.path.join(input_dir, "*.aln"))):
     for sp, sp_seq in species_seqs.items():
         if sp == reference_species: continue
         cds_len = str(len(sp_seq.replace("-", "")))
-        in_indel, indel_type, start_col = False, None, 0
+        in_indel, indel_type, start_col, run_len = False, None, 0, 0
 
         for i in range(len(ref_seq)):
             r, s = ref_seq[i], sp_seq[i]
+            # T2T 2026-11-29: a column where both the reference and this row have a gap (another row's insertion, REINSERT=1)
+            # neither ends nor extends a run, so a deletion across it stays one deletion; lengths count focal columns
+            # (deletions) or row bases (insertions). Alignments without reference-gap columns give exactly the earlier output.
+            if r == "-" and s == "-":
+                continue
             cur = "Deletion" if (s == "-" and r != "-") else "Insertion" if (s != "-" and r == "-") else None
 
             if cur != indel_type:
                 if in_indel:
-                    length = (i - 1) - start_col + 1
+                    length = run_len
                     is_insertion = (indel_type == "Insertion")
                     indel_seq = sp_seq[start_col:i].replace("-", "").upper()
 
@@ -252,12 +280,14 @@ for aln_file in sorted(glob.glob(os.path.join(input_dir, "*.aln"))):
                         file_specific_rows.append(row_data)
 
                 if cur:
-                    in_indel, indel_type, start_col = True, cur, i
+                    in_indel, indel_type, start_col, run_len = True, cur, i, 0
                 else:
                     in_indel, indel_type = False, None
+            if cur:
+                run_len += 1
 
         if in_indel:
-            length = (len(ref_seq) - 1) - start_col + 1
+            length = run_len
             is_insertion = (indel_type == "Insertion")
             indel_seq = sp_seq[start_col:].replace("-", "").upper()
 
@@ -277,6 +307,12 @@ with open(out_master, "w") as f:
     for r in all_rows: f.write("\t".join(r) + "\n")
 
 print(f"Indels done. Master summary at {out_master}")
+if ins_file:
+    with open(ins_file, "w") as f:
+        f.write(header.rstrip("\n") + "\tInsertedBases\n")
+        for r in sorted(ins_rows, key=lambda x: (x[1], x[5], int(x[6]))):
+            f.write("\t".join(r) + "\n")
+    print(f"Insertions (all {len(ins_rows)} runs, not in the step 14 tables) written to {ins_file}")
 print(f"Deletion runs reaching the first or last reference CDS base (unaligned ends) not reported: {n_terminal}")
 if mask_file:
     print(f"Missing-data mask: {n_mask_rows} masked CDS intervals; {n_masked_out} deletion runs overlapping them not "

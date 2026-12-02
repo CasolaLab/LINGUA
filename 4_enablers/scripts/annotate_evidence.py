@@ -180,7 +180,7 @@ def main():
             if pos in ("", "NA") or not nodes:
                 rec[f"{kind}_event_flags"] = "NA"
                 continue
-            p = int(pos)
+            p = abs(int(pos))   # insertion events carry -p (inserted after focal position p)
             fl = []
             w = cds[max(0, p - 5):p + 4]
             # homopolymers make indel calls unreliable, not single-base substitutions (stops)
@@ -239,7 +239,7 @@ def main():
                     elif outer:
                         # the node's own side branch has no aligned data at the event: a living carrier on an older
                         # side branch of the focal lineage may stand in (T2T 2026-11-13, rule 2)
-                        c0 = cols[min(int(pos) - 1, len(cols) - 1)]
+                        c0 = cols[min(abs(int(pos)) - 1, len(cols) - 1)]
                         lo_c, hi_c = max(0, c0 - 10), c0 + 11
                         side_n = side_branch(n) & species
                         if any(sp in aln and any(ch not in "-N" for ch in aln[sp][lo_c:hi_c]) for sp in side_n):

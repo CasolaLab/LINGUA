@@ -33,5 +33,13 @@
  "older_orf_makes_pdng": true,
  "indel_mask_remainder_from_alignment": true,
  "orf_clade_living_parent_orf": "living_never",
- "orf_clade_parsimony_pdng": true
+ "orf_clade_parsimony_pdng": true,
+ "compensated_indel_window": 10,
+ "compensated_indel_scope": "all",
+ "synteny_focal_columns": true,
+ "focal_cds_orf_required": true,
+ "orf_ignore_compensated_indels": true,
+ "indel_end_margin_pct": 80,
+ "indel_end_margin": 30,
+ "indel_end_margin_combine": "all"
 }

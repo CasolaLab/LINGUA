@@ -57,6 +57,9 @@ import os
 import sys
 
 REPORT_NAME = "step9_trimming_report.tsv"
+# T2T 2026-11-29: KEEP_REF_GAP_COLUMNS=1 keeps the columns where the reference has '-' (the hidden insertions step 8d version 5
+# puts back, REINSERT=1); only the per-exon extra base columns are removed. Default 0 = every reference-gap column removed.
+KEEP_REF_GAP = os.environ.get("KEEP_REF_GAP_COLUMNS", "0") == "1"
 STATUSES = [
     "OK",
     "DUPLICATE_FILENAME",
@@ -343,6 +346,9 @@ def trim_file(path, output_dir):
                       f"{diffs[0] + 1}")
 
     ref_gap_cols = [i for i, ch in enumerate(ref) if ch == "-"]
+    if KEEP_REF_GAP:
+        keep_cols = [c for c in range(width) if c not in extra_set]
+        ref_gap_cols = []
     others = [r for k, r in enumerate(rows) if k != ref_rows[0]]
     row["extra_base_columns_removed_1based"] = ",".join(str(c + 1) for c in extra_cols)
     row["ref_gap_columns_removed"] = str(len(ref_gap_cols))

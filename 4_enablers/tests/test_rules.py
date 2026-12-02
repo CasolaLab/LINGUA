@@ -17,11 +17,13 @@ Toy checks of the stage 4 rules added on 2026-11-14, each with the answer worked
      metadata of the step 13 row, and keeps the step 13 table as .stage3.
   5. filter_stop_events with a focal CDS that lacks its stop codon (as in the Brassicaceae Arabis alpina alignments):
      a stop at L-2 is a premature stop and is kept.
-  6. focal_frame_stops edge cases: a stop triplet split by a row insertion (a base in a focal-gap column) is still the
-     triplet of the three focal columns; a codon with a gap is no stop; a locus without step 13 rows takes Chromosome,
+  6. focal_frame_stops edge cases: a row insertion (a base in a focal-gap column) between two focal codons does not change
+     either codon (a codon that an insertion splits is read over all its columns since 2026-11-29, see 7); a codon with a gap is no stop; a locus without step 13 rows takes Chromosome,
      Start and End from the file name (chromosome "scaffold_7" with an underscore) and strand NA; a ".p" AncSeq ID
      finds its alignment.
-  7. focal_frame_stops against an independent codon walk on 300 random alignments (gaps, insertions, stop-rich).
+  7. focal_frame_stops against an independent codon walk on 300 random alignments (gaps, insertions, stop-rich). T2T 2026-11-29:
+     a codon holding inserted bases between its first and last focal column is read over all its columns when every inserted
+     block is a multiple of 3 and the three focal bases are present (first stop of the row's own codons), else not read.
   8. Step 5a then 5b, twice: the same final table both times, the start-codon row added once, and the step 5b backup
      made from the focal-frame table.
   9. Tree configs: data/tree_config.json excludes N0, N1 as ORF nodes and N0, N1 as enabler nodes, and equals
@@ -60,6 +62,10 @@ def w(path, text):
 
 
 def run(script, *args, opts):
+    if opts.endswith("/none.json") and not os.path.exists(opts):
+        # "no options": an empty options file (lingua_config stops on a LINGUA_OPTIONS file that does not exist, 2026-11-30)
+        with open(opts, "w") as fh:
+            fh.write("{}\n")
     env = dict(os.environ, LINGUA_CONFIG=TREE, LINGUA_OPTIONS=opts)
     p = subprocess.run([sys.executable, os.path.join(S, script)] + list(args), capture_output=True, text=True, env=env)
     assert p.returncode == 0, f"{script} failed:\n{p.stderr}"
@@ -168,16 +174,32 @@ def test_focal_frame_stops_edge_cases():
 
 
 def _walk(ref, row):
-    out, pos, cod, start = [], 0, [], None
+    out, pos, cod, start, own, blocks, blk = [], 0, [], None, [], [], 0
+    stops = ("TAA", "TAG", "TGA")
     for c, fch in enumerate(ref):
         if fch == "-":
+            if row[c] != "-" and cod and len(cod) < 3:
+                blk += 1                       # inserted base inside the current codon
+                own.append(row[c])
             continue
         pos += 1
         if (pos - 1) % 3 == 0:
-            cod, start = [], pos
+            cod, start, own, blocks, blk = [], pos, [], [], 0
+        elif blk:
+            blocks.append(blk)
+            blk = 0
         cod.append(row[c])
-        if len(cod) == 3 and "".join(cod) in ("TAA", "TAG", "TGA"):
-            out.append((start, "".join(cod)))
+        if row[c] != "-":
+            own.append(row[c])
+        if len(cod) == 3:
+            if not blocks:
+                if "".join(cod) in stops:
+                    out.append((start, "".join(cod)))
+            elif all(b % 3 == 0 for b in blocks) and "-" not in cod:
+                seq = "".join(own)
+                hit = [seq[i:i + 3] for i in range(0, len(seq) - 2, 3) if seq[i:i + 3] in stops]
+                if hit:
+                    out.append((start, hit[0]))
     return out
 
 

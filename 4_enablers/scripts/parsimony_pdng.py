@@ -138,9 +138,14 @@ def main():
                 lengths = car[older[0][1]] if older else set()
                 if not lengths:
                     die(f"{g}: the chosen {kind} at {pos} has no lineage carrier older than {orf}")
-                p0 = int(pos) - 1
-                span = 3 if kind == "stop" else max(int(x) for x in lengths)
-                site = [fc[j] for j in range(p0, min(p0 + span, len(fc)))]
+                if kind == "indel" and int(pos) < 0:
+                    # insertion event (T2T 2026-11-29): inserted after focal position q; the site is its two flanking bases
+                    q = -int(pos)
+                    site = [fc[j] for j in (q - 1, q) if 0 <= j < len(fc)]
+                else:
+                    p0 = int(pos) - 1
+                    span = 3 if kind == "stop" else max(int(x) for x in lengths)
+                    site = [fc[j] for j in range(p0, min(p0 + span, len(fc)))]
                 tips = {}
                 for sp in living:
                     if sp == F:
