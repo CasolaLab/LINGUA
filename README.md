@@ -44,15 +44,16 @@ Release v1.3.0 is the code of the catalog of 2026-12-02: the same 32,210 lineage
 `merge_micro_introns.py --noncanonical-only --min-canonical-intron 20` and `rebuild_genome_orfs.py --max-pct 120`, and
 stage 3 ran with its defaults (step 8d with `REINSERT=1`, `STEP3=dominant`, `JUMP=50000`, `MAXSPAN=50000`); stage 4 ran with
 `4_enablers/presets/method_options_brassicaceae_20261202.json` (the default rules plus IQ-TREE ancestral bases, step 1b),
-the default tree configuration and an empty `REMOVE_LIST`; the summary stage as below. This catalog is not yet in a data
-record.
+the default tree configuration and an empty `REMOVE_LIST`; the summary stage as below. The catalog, the alignments stage 4
+read and the tables behind every call are version 3.0 of the catalog record below, https://doi.org/10.5281/zenodo.24765900.
 
 Release v1.2.0 is the code of the earlier catalog (v1.2.1 and v1.2.2 change only the documentation, the tutorial and the worked examples, plus a path fix in the stage 3 driver that does not change any output), 32,210 lineage-specific genes in 23 genomes, of which 2,375
 DNGs and 24,581 PDNGs in the 20 core Brassicaceae. Stage 2 followed `2_homolog_exclusion/STAGE2_PROTOCOL.md`;
 stages 3 and 4 ran with their default settings (stage 3 `STEP3=dominant`, `JUMP=50000`, `MAXSPAN=50000`; stage 4
 default method options and tree configuration, empty `REMOVE_LIST`); the summary stage ran with `PRESENCE=orf`, leaving out
 loci whose ORF node is N2 or N3 (their rows were removed from the stage 4 tables given to it as `NODES_DIR`; no
-summary-stage setting does this). The catalog and the alignments it was called from are in the data record below.
+summary-stage setting does this). This catalog and the gap-stripped rows of its alignments are version 2.1 of the catalog
+record below, https://doi.org/10.5281/zenodo.24325007.
 
 Two earlier versions of the catalog are tagged. `nee-catalog-stages3-4` is the stages 3-4 code of the 1,811-DNG
 catalog, whose rules are kept as `4_enablers/presets/method_options_brassicaceae_published.json`, and
@@ -86,9 +87,10 @@ SVG and all six as slides in `LINGUA_workflows.pptx`; `docs/figures/make_workflo
 - Progressive Cactus alignment of 21 Brassicaceae and two outgroups,
   https://doi.org/10.5281/zenodo.22137464
 - Proteomes, OrthoFinder results and the stage 2 screen of every candidate, https://doi.org/10.5281/zenodo.22926477
-- De novo gene catalog and gap-free alignments, https://doi.org/10.5281/zenodo.22926716
+- De novo gene catalog and the alignments it rests on, https://doi.org/10.5281/zenodo.22926716
 
-The two DOIs above resolve to the latest version of each record.
+The last two DOIs resolve to the latest version of each record (the catalog record is at version 3.0, the catalog of
+release v1.3.0).
 
 ## Related tools
 
