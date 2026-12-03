@@ -6,3 +6,4 @@ dependencies:
   - python>=3.10
   - pandas
   - blast
+  - iqtree>=3      # only for stage 4 method option ancestors = "iqtree" (step 1b)

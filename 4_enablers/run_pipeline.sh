@@ -3,7 +3,8 @@
 #
 # Stage 4 of LINGUA: enabler detection and DNG/PDNG classification, steps 1-9, from the stage 3 results.
 # Which rules apply is set by the method options file (data/method_options.json, or LINGUA_OPTIONS):
-#   data/method_options.json                           the default rules (T2T mammal rules of 2026-11-13)
+#   data/method_options.json                           the default rules (v1.3.0; Cactus ancestral rows)
+#   presets/method_options_brassicaceae_20261202.json  the default plus IQ-TREE ancestral bases (step 1b): Brassicaceae 2026-12-02
 #   presets/method_options_brassicaceae_published.json the rules of the published Brassicaceae catalog (1,811 DNGs)
 # The tree (species, node labels, excluded nodes) comes from data/tree_config.json (or LINGUA_CONFIG), written by
 # scripts/make_tree_config.py. Final classification: WORKDIR/stage4_final/nodes_summary_by_species/.
@@ -36,6 +37,9 @@ PY="${PYTHON:-python3}"
 TBLASTN="${TBLASTN:-tblastn}"
 MAKEBLASTDB="${MAKEBLASTDB:-makeblastdb}"
 BLASTP="${BLASTP:-$(dirname "$(command -v "$TBLASTN" 2>/dev/null || echo ./blastp)")/blastp}"
+IQTREE="${IQTREE:-iqtree3}"                                # step 1b, only with method option ancestors = iqtree
+IQTREE_WORKERS="${IQTREE_WORKERS:-8}"
+ASR_TREE="${ASR_TREE:-$REPO/data/species_tree_N.nwk}"      # species tree with branch lengths and the N node labels
 
 # Thresholds used for the published analysis
 FRAC_ORF=80      # minimum ORF conservation, % of the query length
@@ -60,6 +64,11 @@ only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 for f in "$TREE" "$SPECIES" "$LINGUA_CONFIG"; do need "$f"; done
 [ -f "$LINGUA_OPTIONS" ] || die "missing method options $LINGUA_OPTIONS"
 [ -z "$REMOVE_LIST" ] || need "$REMOVE_LIST"
+# absolute paths: optval and several steps run inside $SCRIPTS, where a relative path would silently find nothing
+abspath() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
+TREE="$(abspath "$TREE")"; SPECIES="$(abspath "$SPECIES")"; ASR_TREE="$(abspath "$ASR_TREE")"
+[ -z "$REMOVE_LIST" ] || REMOVE_LIST="$(abspath "$REMOVE_LIST")"
+export LINGUA_CONFIG="$(abspath "$LINGUA_CONFIG")" LINGUA_OPTIONS="$(abspath "$LINGUA_OPTIONS")"
 echo "method options: $LINGUA_OPTIONS"
 echo "tree config:    $LINGUA_CONFIG"
 cp "$LINGUA_OPTIONS" "$WORK/logs/method_options_used.json"
@@ -87,6 +96,22 @@ if run 1; then
     need "$WORK/_all_species_data"
     "$PY" "$SCRIPTS/unzip_and_move_LINGUA_results.py" "$WORK/_all_species_data"
 fi
+
+# step 1b, method option ancestors: "cactus" (default, the Cactus ancestral rows of stage 3) or "iqtree" (Brassicaceae and T2T
+# catalogs of 2026-12-02): Cactus bases replaced by IQ-TREE 3 marginal reconstructions where PP >= ancestors_min_pp, gaps kept.
+# Runs whenever step 1 or 2 runs (step 2 reads these alignments); reruns reuse the cached reconstructions and leave alignments
+# already replaced as they are.
+case "$(optval ancestors cactus)" in
+    cactus) ;;
+    iqtree)
+        if run 1 || run 2; then
+            step 1b "IQ-TREE ancestral bases (PP >= $(optval ancestors_min_pp 0.95)) in place of Cactus bases, gaps kept"
+            need "$RESULTS"; need "$ASR_TREE"
+            "$PY" "$SCRIPTS/iqtree_ancestors.py" run --alignments "$RESULTS" --tree "$ASR_TREE" --out "$WORK/iqtree_ancestors" \
+                --iqtree "$IQTREE" --workers "$IQTREE_WORKERS" --pp "$(optval ancestors_min_pp 0.95)"
+        fi ;;
+    *) die "method option ancestors must be cactus or iqtree, not $(optval ancestors cactus)" ;;
+esac
 
 if run 2; then
     step 2 "remove alignment gaps from every per-species sequence"

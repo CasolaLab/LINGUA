@@ -31,7 +31,9 @@ the method options file determines which classification rules apply; the variabl
 
 | Options file | Rules |
 |---|---|
-| `data/method_options.json` (default) | the rules of the T2T mammal analysis, kept the same as the LINGUA_t2t default (2026-11-15: contiguous 80% ORF rule, extant species never move the ORF node, step 7i parsimony), with the corrections of 2026-11-14 and 2026-11-15 |
+| `data/method_options.json` (default) | the rules of the T2T mammal analysis (2026-11-15: contiguous 80% ORF rule, extant species never move the ORF node, step 7i parsimony) with the stage 3 insertion-column and compensated-frameshift options of LINGUA_t2t 7f2d851 and the Brassicaceae end margin (v1.3.0, 2026-12-02); Cactus ancestral rows |
+| `presets/method_options_brassicaceae_20261202.json` | the default plus IQ-TREE ancestral bases (`ancestors` = `iqtree`, step 1b): the Brassicaceae catalog of 2026-12-02 (2,332 DNGs, 24,502 PDNGs in the 20 ingroup species, ORF node N2/N3 left out) |
+| `presets/method_options_default_pre_t2t_port_20261201.json` | the default before v1.3.0 |
 | `presets/method_options_default_pre_l12_20261115.json` | the default before 2026-11-15 evening (1,780 Brassicaceae DNGs) |
 | `presets/method_options_brassicaceae_published.json` with `presets/tree_config_brassicaceae_published.json` | the rules of the published Brassicaceae catalog (1,811 DNGs) |
 
@@ -56,6 +58,8 @@ described under Method options below.
 
 - Python 3.10 or later with pandas
 - BLAST+ (`tblastn`, `makeblastdb`) on the PATH, or set `TBLASTN` and `MAKEBLASTDB`
+- IQ-TREE 3 (`iqtree3`) only with `ancestors` = `iqtree` (step 1b), or set `IQTREE`; `IQTREE_WORKERS` (default 8) runs
+  that many alignments at a time
 
 A conda environment is provided.
 
@@ -108,6 +112,7 @@ Set `PYTHON`, `TBLASTN` and `MAKEBLASTDB` to use specific executables.
 | Step | Script | What it does | Main output |
 |---|---|---|---|
 | 1 | `unzip_and_move_LINGUA_results.py` | Unpacks the Stage 3 archives and sorts alignments, indel tables and stop-codon tables into separate folders | `brassicaceae_23species_LINGUA_results/`, `indels_dir/`, `stops_dir/` |
+| 1b | `iqtree_ancestors.py run` (`ancestors` = `iqtree`) | Replaces Cactus ancestral bases by IQ-TREE 3 marginal reconstructions where the posterior probability is at least `ancestors_min_pp` (0.95); gaps and the root row (N0) stay Cactus; runs whenever step 1 or 2 runs | alignments rewritten in place; `iqtree_ancestors/` (cached reconstructions, `tables/conf_bl_replacements.tsv`) |
 | 2 | `remove_gaps_batch_recursive.py` | Removes alignment gaps from every per-species and per-node sequence of each exon-stitched locus | `brassicaceae_23species_LINGUA_nogaps/` |
 | 3 | `rename_file_getIDs.py` | Renames the candidate protein files and tabulates gene IDs by species | `45k_renamed/`, `brassicaceae_geneIDs_species_names.tsv` |
 | 4 | `blast_prts-vs-nogaps_AncSeq_v2.py` | tBLASTn of each candidate protein against the gap-free sequence of every species and ancestral node in its alignment, scoring ORF presence and the oldest node with an intact ORF | `cdngs_tblastn_results/*_cdngs_tblastn_<n>{,_summary,_AncSeq}.tsv` |
@@ -131,7 +136,7 @@ Set `PYTHON`, `TBLASTN` and `MAKEBLASTDB` to use specific executables.
 | 8 | `summarize_nodes_by_species_split.py` | Family-wide counts of DNGs by node and of DNGs and PDNGs by species, and one list of all classified loci | `brassicaceae_DNGs_by_age.tsv`, `brassicaceae_species_totals.tsv`, `brassicaceae_all_gene_types.tsv` |
 | 9 | `nodes_by_coordinates.py` | Places DNGs and PDNGs at internal nodes by intersecting alignment coordinates across species | `parsed_coordinates/` |
 
-Steps 4b, 5a, 5b, 5c, 6b, 6c, 7c, 7d, 7e, 7f, 7g, 7h and 7i run only when their option is on. In the published
+Steps 1b, 4b, 5a, 5b, 5c, 6b, 6c, 7c, 7d, 7e, 7f, 7g, 7h and 7i run only when their option is on. In the published
 catalog the steps now numbered 6c, 7d, 7f and 7g were numbered 6b, 7c, 7d and 7e. `ONLY` restricts
 steps 4, 4b, 7c, 7d and 7e.
 
@@ -220,6 +225,37 @@ in `presets/method_options_default_pre_t2t_port_20261201.json`.
   their columns, and a start codon whose inserted bases can slide upstream counts as intact. Alignments without
   insertion columns give the same results as before (the tutorial example reproduces `example_data/expected/` with both
   the new default and the preset).
+
+### Ancestral sequences from IQ-TREE (step 1b, v1.3.0)
+- `ancestors` (`cactus`, the default, or `iqtree`) and `ancestors_min_pp` (0.95). With `iqtree`, step 1b
+  (`scripts/iqtree_ancestors.py`) runs IQ-TREE 3 on the extant rows of every alignment, with the species tree fixed
+  (`data/species_tree_N.nwk` or `ASR_TREE`, branch lengths and N labels required), one thread and seed 1: first with
+  ModelFinder (`-m MFP`), then with the chosen model fixed and `-blscale` (species-tree branch lengths, one scaling factor per
+  gene; `-blscale` is ignored together with `-m MFP`, hence two passes). In each ancestor row (N1 and younger) a Cactus base
+  is replaced by the IQ-TREE MAP base where its posterior probability is at least `ancestors_min_pp`; gaps stay as Cactus
+  placed them, so the stage 3 indel tables stay valid, and the root (N0), which IQ-TREE leaves unreconstructed, keeps its
+  Cactus row. Reconstructions are cached in `WORKDIR/iqtree_ancestors/` and reused only for unchanged extant rows.
+- The step 4 tBLASTn tables do not need rerunning after this: step 4b recomputes every ancestral ORF call from the
+  alignment rows and takes only the gene list from them (the column `ORF_Node_tblastn` is the only output that tBLASTn
+  on the new rows could change).
+- Check (2026-12-02): on the 32,193 Brassicaceae alignments, `iqtree_ancestors.py build` rebuilt from the saved
+  reconstructions all 32,193 alignments of the adopted catalog byte for byte, and its IQ-TREE runs reproduced the saved
+  reconstructions of 30 alignments exactly (IQ-TREE 3.1.4). Test: `tests/test_iqtree_ancestors.py`.
+
+## Checking a run (v1.3.0)
+
+Two tools recompute a finished run independently from its alignments and tables and print a report that ends with
+`VERDICT CLEAN` (exit 0) or the checks that failed (exit 1). They read the run's `logs/stage4_inputs.tsv` and
+`logs/method_options_used.json`, and the tree config of `LINGUA_CONFIG` (or `--tree-config`).
+
+```
+python3 4_enablers/tools/audit_stage4_calls.py WORKDIR > audit_calls.txt    # steps 4-7e and the final table
+python3 4_enablers/tools/audit_stage4_rules.py WORKDIR > audit_rules.txt    # steps 6b (compensated, end margin), 6c, 7f-7i
+```
+
+Use `--only` with the prefixes of a run made with `ONLY`, and `--remove-list` / `--conserved-nodes` as given to the run.
+On the Brassicaceae catalog of 2026-12-02 both report CLEAN for 23 of 23 species, with the same counts as the scripts they
+were written from. Test: `tests/test_audit_tools.py` (the tutorial run must be CLEAN; one altered call must fail).
 
 ## Parameters and classification rules
 

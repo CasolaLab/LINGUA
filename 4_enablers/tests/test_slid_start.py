@@ -37,3 +37,10 @@ def test_no_atg_in_any_placement():
     ref, row = "A---" + CDS[1:], "ACAT" + CDS[1:]
     assert start_read(ref, row, cols(ref), 0, {"ATG"}) == ("ACA", False)
     assert not focal_frame_orf(ref, row, {"ATG"}, 80, 80)[0]
+
+
+if __name__ == "__main__":
+    for _name, _fn in sorted(globals().items()):
+        if _name.startswith("test_") and callable(_fn):
+            _fn()
+            print(f"{_name} PASSED")

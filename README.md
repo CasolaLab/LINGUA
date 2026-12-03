@@ -39,7 +39,15 @@ conda environment for stage 4.
 
 ## Reproducing the published analysis
 
-Release v1.2.0 is the code of the paper's catalog (v1.2.1 and v1.2.2 change only the documentation, the tutorial and the worked examples, plus a path fix in the stage 3 driver that does not change any output), 32,210 lineage-specific genes in 23 genomes, of which 2,375
+Release v1.3.0 is the code of the catalog of 2026-12-02: the same 32,210 lineage-specific genes in 23 genomes, of which
+2,332 DNGs and 24,502 PDNGs in the 20 core Brassicaceae (ORF node N2/N3 left out). Stage 3 input models were prepared with
+`merge_micro_introns.py --noncanonical-only --min-canonical-intron 20` and `rebuild_genome_orfs.py --max-pct 120`, and
+stage 3 ran with its defaults (step 8d with `REINSERT=1`, `STEP3=dominant`, `JUMP=50000`, `MAXSPAN=50000`); stage 4 ran with
+`4_enablers/presets/method_options_brassicaceae_20261202.json` (the default rules plus IQ-TREE ancestral bases, step 1b),
+the default tree configuration and an empty `REMOVE_LIST`; the summary stage as below. This catalog is not yet in a data
+record.
+
+Release v1.2.0 is the code of the earlier catalog (v1.2.1 and v1.2.2 change only the documentation, the tutorial and the worked examples, plus a path fix in the stage 3 driver that does not change any output), 32,210 lineage-specific genes in 23 genomes, of which 2,375
 DNGs and 24,581 PDNGs in the 20 core Brassicaceae. Stage 2 followed `2_homolog_exclusion/STAGE2_PROTOCOL.md`;
 stages 3 and 4 ran with their default settings (stage 3 `STEP3=dominant`, `JUMP=50000`, `MAXSPAN=50000`; stage 4
 default method options and tree configuration, empty `REMOVE_LIST`); the summary stage ran with `PRESENCE=orf`, leaving out
