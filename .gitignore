@@ -6,3 +6,4 @@ tutorial_runs/
 2_homolog_exclusion/example_data/run_stage2_toy/db/*
 !2_homolog_exclusion/example_data/run_stage2_toy/db/*.faa
 !2_homolog_exclusion/example_data/run_stage2_toy/db/*.fna
+docs/figures/*.zip
