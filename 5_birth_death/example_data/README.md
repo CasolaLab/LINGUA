@@ -8,4 +8,5 @@ which reads the stage 4 example output from `tutorial_runs/stage4/`.
 - `Arabidopsis_thaliana_subset.gff3` holds the genes of the Araport11 annotation (Phytozome release 447, the one the
   paper's overlap step used) that lie within 30 kb of the seven loci, with all their features; `gff_table.tsv` points
   to it.
-- `stage5_example.conf` is the run configuration; `expected/` holds its output.
+- `stage5_example.conf` is the run configuration; `expected/` holds its output on the stage 4 example of LINGUA v1.3.0,
+  whose six origins have the birth and death branches of the published summary-stage run.

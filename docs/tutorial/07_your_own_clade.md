@@ -13,11 +13,13 @@ any other group. This page lists them in the order the stages need them.
 3. **Runs that LINGUA does not do.** An [OrthoFinder](https://github.com/davidemms/OrthoFinder) run with your rooted
    species tree, a [Progressive Cactus](https://github.com/ComparativeGenomicsToolkit/cactus) alignment of all the
    genomes, and a time-calibrated tree for the summary stage. The Cactus alignment is by far the largest job; plan it
-   on a cluster. For scale, the HAL file of the 23 Brassicaceae and outgroup genomes is 5.2 GB.
+   on a cluster. For scale, the HAL file of the 23 Brassicaceae and outgroup genomes is 5.2 GB. Keep the HAL file, because
+   stage 3 step 8d reads bases from it.
 4. **Clade-specific inputs.** Stage 2 databases built without your own species, a TE library and organelle genomes
    for your clade, and the stage 4 tree configuration and species table (sections below).
 5. **Stage 4 rules.** The default rules (`4_enablers/data/method_options.json`) differ from those of the published
-   Brassicaceae catalog (`4_enablers/presets/`), and they give different counts on the same data. Report which rules
+   Brassicaceae catalog (`4_enablers/presets/method_options_brassicaceae_20261202.json`) only in leaving out the IQ-TREE
+   refinement of the ancestral sequences (step 1b), and the two give different counts on the same data. Report which rules
    and which LINGUA release or commit you used; every run copies its options to `WORKDIR/logs/method_options_used.json`.
 6. **Start small.** Run one reference species through every stage before running them all.
 7. **Check by hand.** Before trusting the totals, open the alignments of 10 to 20 DNGs and PDNGs, chosen at random
@@ -28,7 +30,7 @@ any other group. This page lists them in the order the stages need them.
 - **Ingroup and outgroups.** De novo genes are sought inside a densely sampled ingroup. Outgroups outside it are needed
   to polarize mutations, because an enabler can only be placed when relatives on both sides of the branch keep the
   ancestral state. More than one outgroup, at increasing distance, gives more of these comparisons.
-- **Several genomes per lineage.** In the Brassicaceae, 78.5% of DNGs (1,864 of 2,375) rely on a single extant genome on
+- **Several genomes per lineage.** In the Brassicaceae, 76.8% of DNGs (1,792 of 2,332) rely on a single extant genome on
   at least one side of the tree, so losing one genome loses DNGs. Genomes spread over the whole tree help more than many
   genomes from one genus.
 - **Annotation quality.** Stage 0 starts from GFF3 and protein files, and the summary stage uses the GFF3 again for the

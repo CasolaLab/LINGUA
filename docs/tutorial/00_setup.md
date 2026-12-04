@@ -25,12 +25,13 @@ conda activate lingua-tutorial
 ```
 
 This one environment covers every worked example. It holds Python 3.12 with pandas and Biopython, BLAST+, HMMER,
-GNU parallel, a recent bash and GNU coreutils. Check it with
+IQ-TREE 3, GNU parallel, a recent bash and GNU coreutils. Check it with
 
 ```bash
 python3 -c "import pandas, Bio; print('python ok')"
 blastp -version | head -1
 jackhmmer -h | sed -n 2p
+iqtree3 --version | head -1
 parallel --version | head -1
 bash --version | head -1
 ```
@@ -40,13 +41,13 @@ scripts as `bash script.sh` with the environment active, which picks up the newe
 
 ## What the examples do not need
 
-Real runs need four more programs, none of which the worked examples call, because the examples start from their
+Real runs need the programs below, none of which the worked examples call, because the examples start from their
 precomputed output.
 
 | Program | Used by | Install notes |
 |---|---|---|
 | OrthoFinder | stage 1, to build the orthogroups | `1_gene_stratigraphy/README.md` |
-| Progressive Cactus (with HAL tools) | before stage 3, to build the whole-genome alignment | the Cactus documentation; run it on a cluster or a large workstation |
+| Progressive Cactus (with HAL tools) | before stage 3, to build the whole-genome alignment; `hal2fasta` for stage 3 step 8d | the Cactus documentation; run it on a cluster or a large workstation |
 | mafTools (`mafExtractor`) | stage 3 step 1 | the mafTools documentation (ComparativeGenomicsToolkit on GitHub) |
 | samtools | stage 3, `build_cds_from_genome.py` | conda (`samtools`, bioconda) |
 | InterProScan and the CDD database | stage 2 domain screens | `2_homolog_exclusion/docs/setup.md` |

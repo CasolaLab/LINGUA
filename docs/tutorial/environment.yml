@@ -13,6 +13,7 @@ dependencies:
   - biopython       # stage 3
   - blast           # stages 2, 4 and 5 (blastp, tblastn, makeblastdb)
   - hmmer           # stage 2 (jackhmmer)
+  - iqtree>=3       # stage 4 step 1b (IQ-TREE ancestral bases, provides iqtree3)
   - parallel        # stage 3 step 4 (GNU parallel)
   - bash>=5         # stages 0 and 3 need bash 4.3 or later; macOS ships bash 3.2
   - coreutils       # stages 0 and 3 (GNU readlink, mktemp, df, stat, md5sum)

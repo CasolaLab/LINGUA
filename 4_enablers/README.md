@@ -223,8 +223,10 @@ in `presets/method_options_default_pre_t2t_port_20261201.json`.
   AT-AC splice sites).
 - Without an option: the ORF test, step 5a and step 5b read stop and start codons split by insertion columns over all
   their columns, and a start codon whose inserted bases can slide upstream counts as intact. Alignments without
-  insertion columns give the same results as before (the tutorial example reproduces `example_data/expected/` with both
-  the new default and the preset).
+  insertion columns give the same results as before (checked at the time on the earlier tutorial example, which had
+  none). The tutorial example was rebuilt on 2026-12-04 from the v1.3.0 run, insertion columns included, and its
+  `example_data/expected/` is the output of `presets/method_options_brassicaceae_20261202.json` (the default rules keep
+  the Cactus ancestors and give a different result for AT1G18975.1).
 
 ### Ancestral sequences from IQ-TREE (step 1b, v1.3.0)
 - `ancestors` (`cactus`, the default, or `iqtree`) and `ancestors_min_pp` (0.95). With `iqtree`, step 1b

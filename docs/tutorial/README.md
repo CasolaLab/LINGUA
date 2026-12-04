@@ -33,11 +33,11 @@ gene can be followed from its alignment to the branch where it was born.
 |---|---|---|
 | AT5G39570.2 | *PLDRP1* | DNG, ORF born at N6 |
 | AT1G31835.2 | | DNG, ORF born on the *A. thaliana* branch |
+| AT2G32275.1 | *TWISTED1* | DNG, ORF born on the *A. thaliana* branch |
 | AT4G39403.1 | *POLARIS* | PDNG, ORF at N9 |
-| AT2G32275.1 | *TWISTED1* | PDNG, ORF at N9 |
 | AT4G24920.2 | | PDNG, ORF at N9 |
 | AT3G30720.1 | *QQS* | PDNG, ORF on the *A. thaliana* branch |
-| AT1G18975.1 | | removed by stage 4, because the ORF is also present outside the Brassicaceae |
+| AT1G18975.1 | | left out by stage 4, because the ORF is also present outside the Brassicaceae |
 
 Node labels (N0 to N21) are those of `4_enablers/data/SpeciesTree_rooted_node_labels_oct_16.txt`. N9 is the ancestor of
 *A. thaliana*, *A. lyrata* and *A. halleri*; N6 adds *Capsella*, *Camelina* and *Boechera*.
@@ -54,8 +54,11 @@ Node labels (N0 to N21) are those of `4_enablers/data/SpeciesTree_rooted_node_la
 
 ## Where the example data came from
 
-The stage 0 to 2 examples were already part of each stage. The stage 3 to 5 examples were cut from the final run of the
-paper (32,210 lineage-specific genes, LINGUA v1.2.0), namely the stage 3 step 1 extractions of the seven loci, the
-stage 3 outputs that stage 4 read, their candidate proteins, three rows of the OrthoFinder HOG table and the
-*A. thaliana* Araport11 annotation within 30 kb of the loci. Stage 4 on the example reproduces the paper's rows for all
-seven genes exactly.
+The stage 0 to 2 examples were already part of each stage. The stage 3 to 5 examples were cut from the run behind the
+published catalog (LINGUA v1.3.0, 32,210 lineage-specific genes, 2,332 DNGs and 24,502 PDNGs; Zenodo
+[10.5281/zenodo.24765900](https://doi.org/10.5281/zenodo.24765900)), namely the stage 3 step 1 extractions of the seven
+loci, their candidate proteins, three rows of the OrthoFinder HOG table and the *A. thaliana* Araport11 annotation
+within 30 kb of the loci. Stage 3 was then rerun on the seven loci with the full HAL file, recording every read that
+step 8d made from it (`hal2fasta_calls.jsonl`); that run gave the same files as the published run for these loci.
+Stage 3 on the example reproduces those files exactly, stage 4 reproduces the catalog rows of all seven genes in every
+column, and the summary stage reproduces their origins.

@@ -42,19 +42,20 @@ cat tutorial_runs/stage5/origins.tsv
 ```
 
 ```
-HOG             Gene_type  birth_branch          death_branches        loci
-SINGLETON_C1    DNG        N6                    Boechera_stricta;N17  1
-N0.HOG0018191   PDNG       N9                    N12                   1
-SINGLETON_C3    PDNG       N9                    N12                   1
-SINGLETON_C4    PDNG       N9                    Arabidopsis_halleri   1
-N0.HOG0019379   DNG        Arabidopsis_thaliana                        1
-SINGLETON_C6    PDNG       Arabidopsis_thaliana                        1
+HOG            Gene_type  birth_branch          death_branches                     loci
+SINGLETON_C1   DNG        N6                    Boechera_stricta;Capsella_rubella  1
+SINGLETON_C2   PDNG       N9                    N12                                1
+SINGLETON_C3   PDNG       N9                    Arabidopsis_halleri                1
+N0.HOG0019379  DNG        Arabidopsis_thaliana                                     1
+N0.HOG0018191  DNG        Arabidopsis_thaliana                                     1
+SINGLETON_C6   PDNG       Arabidopsis_thaliana                                     1
 ```
 
-*PLDRP1* (`SINGLETON_C1`) was born on the branch leading to N6 and lost twice, in *Boechera stricta* and in the
-ancestor of the two *Capsella* species (N17). The three N9 PDNGs were born in the ancestor of the three *Arabidopsis*
-species; two of them were lost in the ancestor of *A. lyrata* and *A. halleri* (N12), and *POLARIS* only in
-*A. halleri*. AT1G18975.1 is absent, because stage 4 removed it.
+*PLDRP1* (`SINGLETON_C1`) was born on the branch leading to N6 and lost twice, in *Boechera stricta* and in
+*Capsella rubella*. The two N9 PDNGs were born in the ancestor of the three *Arabidopsis* species; AT4G24920.2
+(`SINGLETON_C2`) was lost in the ancestor of *A. lyrata* and *A. halleri* (N12), and *POLARIS* (`SINGLETON_C3`) only in
+*A. halleri*. AT1G31835.2 (`N0.HOG0019379`), *TWISTED1* (`N0.HOG0018191`) and *QQS* (`SINGLETON_C6`) were born on the
+*A. thaliana* branch. AT1G18975.1 is absent, because stage 4 left it out.
 
 ## Output
 
@@ -70,9 +71,11 @@ species; two of them were lost in the ancestor of *A. lyrata* and *A. halleri* (
 ## How the example differs from the paper
 
 The example has one species, so each locus stays on its own. In the paper, genes of all 20 species are joined, and two
-of the tutorial genes share a HOG with loci of other species. Five of the six origins match the paper exactly (same
-birth and death branches), and the overlap classes of all six genes are the paper's. *TWISTED1* (`N0.HOG0018191`) is the
-exception. In the paper its HOG holds older loci of other species, and the origin is dated to N4, not N9.
+of the tutorial genes share a HOG with loci of other species. Even so, the six origins of the example are the paper's
+(same birth and death branches as the summary-stage run behind the published rates), and the
+overlap classes of all six genes are the paper's. In the paper the HOG of *TWISTED1* (`N0.HOG0018191`) also holds four
+PDNG loci of other species born at N4, which are counted as a separate PDNG origin, because DNG and PDNG loci of one HOG
+are counted apart; likewise the HOG of AT1G31835.2 holds a *Brassica rapa* PDNG counted on its own.
 
 ## On your own data
 

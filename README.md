@@ -46,6 +46,9 @@ stage 3 ran with its defaults (step 8d with `REINSERT=1`, `STEP3=dominant`, `JUM
 `4_enablers/presets/method_options_brassicaceae_20261202.json` (the default rules plus IQ-TREE ancestral bases, step 1b),
 the default tree configuration and an empty `REMOVE_LIST`; the summary stage as below. The catalog, the alignments stage 4
 read and the tables behind every call are version 3.0 of the catalog record below, https://doi.org/10.5281/zenodo.24765900.
+The worked examples of the v1.3.0 release still came from the earlier catalog and its stage 3 command needed the HAL
+file; on `main` they were rebuilt from the v1.3.0 run (2026-12-04, code unchanged), and stages 3 to 5 of the tutorial now
+reproduce the published files and catalog rows of the seven example genes.
 
 Release v1.2.0 is the code of the earlier catalog (v1.2.1 and v1.2.2 change only the documentation, the tutorial and the worked examples, plus a path fix in the stage 3 driver that does not change any output), 32,210 lineage-specific genes in 23 genomes, of which 2,375
 DNGs and 24,581 PDNGs in the 20 core Brassicaceae. Stage 2 followed `2_homolog_exclusion/STAGE2_PROTOCOL.md`;
